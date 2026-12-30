@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Tapeout floorplanner</title>
+<meta name="claude:search" content="A chip floorplanning puzzle game with twenty levels. The player drags, rotates and mirrors partitions such as CPU, SRAM, DDR PHY, PCIe and IO pads onto a die, following connectivity lines, edge rules, voltage islands, clock domains and chiplet links, then tapes out for up to three stars. It looks like a burgundy ceramic chip package with gold bond pads and a pale die. On phones it has pinch zoom and a control dock. Similar to a block-packing or VLSI placement puzzle.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#4b2031;--deep:#33121f;--lift:#653044;--ink:#fff1e8;--soft:#e6c4c2;--gold:#f0c05c;--die:#f4ece4;--dark:#2a0f1a;--ok:#a9dcae;--bad:#ff9d8c}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:16px/1.5 Saira,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+button{touch-action:manipulation;font:inherit;color:inherit;cursor:pointer;border:0;border-radius:6px;min-height:44px;background:var(--lift);padding:6px 14px}
+button:hover{background:#7a3d53}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
+header{background:var(--deep);padding:12px max(16px,3vw);display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center}
+h1{font-size:26px;font-weight:700;line-height:1.05}
+nav{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 320px}
+nav button{width:46px;padding:2px;display:grid;place-items:center;line-height:1;font-weight:600;background:var(--lift)}
+nav button[aria-current=true]{background:var(--gold);color:var(--dark)}
+nav svg{width:34px;height:10px}
+main{max-width:1400px;margin:auto;padding:18px max(16px,3vw) 40px;display:grid;gap:16px 24px;grid-template-columns:minmax(0,1fr) 290px;grid-template-areas:"brief brief" "board side" "tools side" "tray side";grid-template-rows:auto auto auto 1fr}
+#brief{grid-area:brief}#board{grid-area:board}#tray{grid-area:tray}#tools{grid-area:tools}aside{grid-area:side}#dock{display:contents}
+@media(min-width:1080px){main{grid-template-columns:170px minmax(0,1fr) 310px;grid-template-areas:"brief brief brief" "tray board side" "tray tools side";grid-template-rows:auto auto 1fr}#items{flex-direction:column}#items button{width:100%}}
+h2{font-size:32px;line-height:1.05;font-weight:600}h3{font-size:17px;font-weight:600;margin-bottom:6px}
+#brief p{max-width:85ch;margin-top:6px}#why{color:var(--soft);font-size:15px}
+#die{display:block;width:100%;background:#33121f;max-height:74vh;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:10px}
+#die text{font-family:Saira,"Segoe UI",sans-serif;font-weight:600;pointer-events:none}
+#die{pointer-events:none}#hit{touch-action:none;cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#tools{margin-top:0}#zoom{display:flex;gap:4px}
+#tools svg{display:none;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.phone,.pad{display:none}
+@media(pointer:coarse){#tools .pad{display:block}#tools .pad svg{display:block}#tools .pad span{display:none}}
+#view{margin-left:auto;display:flex;border-radius:6px;overflow:hidden}
+#view button{border-radius:0}#view button[aria-pressed=true]{background:var(--gold);color:var(--dark);font-weight:600}
+#info{min-height:48px;margin-top:8px;font-size:15px;color:var(--soft)}
+#items{display:flex;flex-wrap:wrap;gap:8px}
+#items{touch-action:none;-webkit-touch-callout:none}#items button{display:flex;align-items:center;gap:10px;text-align:left;touch-action:none;user-select:none;-webkit-user-select:none;line-height:1.15;cursor:grab;padding:6px 10px}
+#items button[aria-pressed=true]{outline:3px solid var(--gold)}#items .lifted{opacity:.35}
+#items em{font-style:normal;font-weight:600;font-size:13px;padding:1px 6px;border-radius:4px;color:#fff}
+#items svg{flex:none;width:46px;height:36px}
+aside>*+*{margin-top:18px}
+#rules li{display:flex;gap:9px;padding:5px 0;line-height:1.3;font-size:15px;color:var(--soft)}
+#rules svg{flex:none;width:18px;height:18px;margin-top:1px}
+#rules .ok{color:var(--ok)}#rules .bad{color:var(--bad);font-weight:600}
+.goal{margin-bottom:12px;font-size:15px}.goal div{display:flex;justify-content:space-between;gap:8px}
+.goal i{display:block;height:10px;border-radius:5px;background:var(--deep);position:relative;overflow:hidden;margin-top:3px}
+.goal b{position:absolute;inset:0 auto 0 0;background:var(--bad)}.goal.met b{background:var(--ok)}
+.goal u{position:absolute;top:0;bottom:0;left:66.6%;width:3px;background:var(--ink)}
+#go{width:100%;min-height:54px;font-size:20px;font-weight:700;background:var(--gold);color:var(--dark)}#go:hover{background:#ffd67f}
+#ghost{position:fixed;pointer-events:none;z-index:9;left:0;top:0;opacity:.85}
+dialog{background:var(--deep);color:var(--ink);border:0;border-radius:12px;padding:24px;width:min(430px,92vw);text-align:center}
+dialog::backdrop{background:#1d0a12cc}
+#wafer{width:min(260px,70%);display:block;margin:0 auto 10px}#res{margin:8px 0 18px;color:var(--soft)}dialog .bar{justify-content:center}
+.pri{background:var(--gold)!important;color:var(--dark);font-weight:600}
+/* Phone: one column, with the blocks and controls docked at the bottom within thumb reach */
+@media(max-width:640px){
+header{padding:8px 12px;gap:6px}h1{font-size:19px}nav{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav button{flex:none}
+main{display:flex;flex-direction:column;gap:8px;padding:10px 12px 28px}
+#brief{display:contents}h2{font-size:24px}#brief p{margin:0;font-size:15px;line-height:1.35}#why{order:9}
+#info{min-height:40px;margin-top:4px;line-height:1.3}#look{margin-top:4px;flex-wrap:nowrap}#zoom button{width:44px;padding:0;font-size:18px}#view button{padding:6px 8px;font-size:14px}
+#dock{display:block;position:sticky;bottom:0;z-index:5;margin:0 -12px;padding:8px 12px 10px;background:var(--deep)}
+#tray h3{display:none}#items{flex-wrap:nowrap;overflow-x:auto;min-height:52px;align-items:center;scrollbar-width:none}#items button{flex:none;min-height:52px}
+#tools{display:grid;grid-template-columns:repeat(28,minmax(0,1fr));gap:6px 4px;margin-top:8px}#tools button{grid-column:span 4;min-height:50px;padding:0;display:grid;place-items:center}
+#tools .pad span,#tools [data-do=rot] span,#tools [data-do=mir] span,#tools [data-do=undo] span{display:none}#tools svg{display:block}
+#tools [data-do=redo],#tools [data-do=clear]{display:none}#tools [data-do=hint]{grid-column:span 5}#tools [data-do=back]{grid-column:span 6}#tools #stat{grid-column:span 8}#tools [data-do=go]{grid-column:span 9}
+aside{padding-top:8px}#more{display:flex!important}
+}
+</style></head><body>
+<header><h1>Tapeout floorplanner</h1><nav id="nav" aria-label="Levels"></nav></header>
+<main>
+ <section id="brief"><h2 id="name"></h2><p id="what"></p><p id="why"></p></section>
+ <section id="board">
+  <div id="hit"><svg id="die" tabindex="0" role="application" aria-label="Die. Press N to select the next block, arrow keys to move it, R to rotate, F to mirror, Delete to return it to the tray."></svg></div>
+  <p id="info" aria-live="polite"></p>
+  <div class="bar" id="look"><div id="zoom" role="group" aria-label="Zoom"><button data-do="out" aria-label="Zoom out">−</button><button data-do="fit">Fit</button><button data-do="in" aria-label="Zoom in">+</button></div><div id="view" role="group" aria-label="View"></div></div>
+ </section>
+ <div id="dock">
+  <section id="tray"><h3>Blocks to place</h3><div id="items"></div></section>
+  <div class="bar" id="tools"><button data-do="rot" aria-label="Rotate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.5-5.4M17 2.5v4.6h-4.6"/></svg><span>Rotate</span></button><button data-do="mir" aria-label="Mirror"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M9 7 3.5 17H9zM15 7l5.5 10H15z"/></svg><span>Mirror</span></button><button data-do="l" aria-label="Move left" class="pad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg><span>Move left</span></button><button data-do="u" aria-label="Move up" class="pad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>Move up</span></button><button data-do="d" aria-label="Move down" class="pad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>Move down</span></button><button data-do="r" aria-label="Move right" class="pad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg><span>Move right</span></button><button data-do="undo" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-4"/></svg><span>Undo</span></button><button data-do="redo" aria-label="Redo"><span>Redo</span></button><button data-do="hint" aria-label="Hint"><span>Hint</span></button><button data-do="back" aria-label="To tray"><span>To tray</span></button><button data-do="clear" aria-label="Clear"><span>Clear</span></button><button data-do="rules" id="stat" class="phone"></button><button data-do="go" class="phone pri">Tape out</button></div>
+ </div>
+ <aside id="side"><div><h3>Rules to tape out</h3><ul id="rules"></ul></div><div><h3>Star goals</h3><div id="goals"></div></div><button id="go" data-do="go">Tape out</button><div class="bar" id="more" style="display:none"><button data-do="redo">Redo</button><button data-do="clear">Clear the die</button></div></aside>
+</main>
+<dialog id="dlg" aria-labelledby="dt"><svg id="wafer" viewBox="0 0 200 206" aria-hidden="true"></svg><h2 id="dt"></h2><p id="res"></p><div class="bar"><button id="stay">Keep improving</button><button id="next" class="pri">Next level</button></div></dialog>
+<div id="ghost" hidden></div>
+<script src="engine.js"></script>
+<script>{
+const $ = id => document.getElementById(id), M = 1.3, KEY = 'tapeout-floorplanner-1';
+const COL = { cpu: '#f27f5f', gpu: '#f2ac3f', npu: '#f58fa6', mem: '#76bccd', logic: '#e3bfa4', phy: '#b7a4ea', noc: '#d9cf6a', ana: '#9ccb8c', pad: '#d8a63c', pwr: '#c98a5a' };
+const TAG = { A: '#12695e', B: '#a32a3a', C: '#34479c' };
+const KIND = { cpu: 'Processor', gpu: 'Graphics', npu: 'AI accelerator', mem: 'Memory macro', logic: 'Logic', phy: 'High-speed interface', noc: 'On-chip network', ana: 'Analog, noise-sensitive', pad: 'IO pad', pwr: 'Power pad' };
+const UNIT = { wl: ['Total wire', ''], cong: ['Peak congestion', '%'], heat: ['Hottest spot', '°C'], free: ['Largest free area', ' cells'], moves: ['Moves', ''] };
+const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch { return {} } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)) } catch {} } };
+const phone = matchMedia('(max-width:640px)');
+let Z = { s: 1, x: 0, y: 0 }; // zoom factor and the cell at the centre of the view
+let G = { lv: 0, stars: [], play: {} }, L, S, sel = null, view = 'wires', past = [], future = [], res, drag = null, ghostRef = null, hintT;
+
+const fresh = L => ({ moves: 0, P: Object.fromEntries(L.parts.map(p => [p.id, { on: 0, x: 0, y: 0, r: 0, m: 0 }])) });
+const copy = o => JSON.parse(JSON.stringify(o));
+const save = () => { G.play[G.lv] = S; store.set(G) };
+const say = t => $('info').textContent = t;
+const star = (x, on, c = '#f0c05c') => `<path transform="translate(${x} 5)" d="M0-5 1.4-1.7 4.8-1.5 2.2.7 3 4 0 2.2-3 4-2.2.7-4.8-1.5-1.4-1.7Z" fill="${on ? c : 'none'}" stroke="${c}" stroke-width=".8"/>`;
+
+// Drawing
+const DEFS = '<defs>' + Object.entries({
+  cpu: ['2', '<path d="M.25.25h.9v.7h-.9zM1.35.25h.4v1.5h-.4zM.25 1.2h.9v.55h-.9z"/>'],
+  gpu: ['1', '<path d="M.18.18h.26v.64h-.26zM.56.18h.26v.64h-.26z"/>'],
+  npu: ['.5', '<circle cx=".25" cy=".25" r=".12"/>'],
+  mem: ['.5', '<path d="M0 .1h.5v.13h-.5z"/>'],
+  logic: ['1.5', '<path d="M.1.2h.6v.1h-.6zM.9.2h.4v.1h-.4zM.1.7h.3v.1h-.3zM.6.7h.7v.1h-.7zM.1 1.2h.8v.1h-.8z"/>'],
+  phy: ['1', '<path d="M.12 0h.2v1h-.2zM.62 0h.2v1h-.2z"/>'],
+  noc: ['1', '<path d="M.45 0h.1v1h-.1zM0 .45h1v.1h-1z"/><circle cx=".5" cy=".5" r=".2"/>'],
+  ana: ['2', '<path d="M1 .2a.8.8 0 1 0 .8.8h-.15a.65.65 0 1 1-.65-.65zM1 .6a.4.4 0 1 0 .4.4h-.12a.28.28 0 1 1-.28-.28z"/>'],
+}).map(([k, [n, s]]) => `<pattern id="p-${k}" width="${n}" height="${n}" patternUnits="userSpaceOnUse"><g fill="#2a0f1a" opacity=".13">${s}</g></pattern>`).join('') + '</defs>';
+
+function labelBox(s) { // largest rectangle inside the shape
+  if (s.box) return s.box; const has = new Set(s.cells.map(c => c.join())); let b = [0, 0, 0, 0, 0];
+  for (const [x, y] of s.cells) for (let w = 1; w <= s.w; w++) for (let h = 1; h <= s.h; h++) {
+    let ok = w * h > b[4]; for (let i = 0; ok && i < w; i++) for (let j = 0; ok && j < h; j++) ok = has.has([x + i, y + j].join());
+    if (ok) b = [x, y, w, h, w * h]; }
+  return s.box = b;
+}
+function art(p, q, { bad, on } = {}) {
+  const s = shape(p, q.r, q.m), has = new Set(s.cells.map(c => c.join())), D = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const body = s.cells.map(([x, y]) => `M${x} ${y}h1v1h-1z`).join(''); let edge = '', lit = '', teeth = '';
+  for (const [x, y] of s.cells) D.forEach(([dx, dy], d) => {
+    if (has.has([x + dx, y + dy].join())) return;
+    const g = [`M${x} ${y}h1`, `M${x + 1} ${y}v1`, `M${x} ${y + 1}h1`, `M${x} ${y}v1`][d]; edge += g;
+    if (d === 0 || d === 3) lit += [`M${x} ${y + .1}h1`, , , `M${x + .1} ${y}v1`][d];
+    if (s.f === d) for (const t of [.27, .73]) { const c = [[x + t, y + .22], [x + .78, y + t], [x + t, y + .78], [x + .22, y + t]][d];
+      teeth += p.bump !== undefined ? `<circle cx="${c[0]}" cy="${c[1]}" r=".17" fill="#f7cf6e" stroke="#7c4a12" stroke-width=".06"/>` : `<rect x="${c[0] - .1}" y="${c[1] - .1}" width=".2" height=".2" transform="translate(${dx * .14} ${dy * .14})" fill="#ffd563" stroke="#7c4a12" stroke-width=".05"/>`; }
+  });
+  return `<path d="${body}" fill="${COL[p.kind]}" stroke="${COL[p.kind]}" stroke-width=".03"/><path d="${body}" fill="url(#p-${p.kind})"/><path d="${lit}" stroke="#fff" stroke-opacity=".45" stroke-width=".16" fill="none"/>${teeth}` +
+    (bad ? `<path d="${body}" fill="#c4122f" opacity=".32"/>` : '') +
+    `<path d="${edge}" stroke="${bad ? '#b00d2a' : '#2a0f1a'}" stroke-width="${on ? .2 : bad ? .16 : .08}" stroke-linecap="square" fill="none"/>` + (on ? `<path d="${edge}" stroke="#f0c05c" stroke-width=".08" stroke-linecap="square" fill="none"/>` : '');
+}
+function label(p, q) { // drawn above the wires, with a halo in the block colour
+  const s = shape(p, q.r, q.m);
+  const [bx, by, bw, bh] = labelBox(s), turn = bh > bw && bw < p.name.length * (p.bump !== undefined ? .5 : .4), len = turn ? bh : bw, fs = Math.min(.72, (len - .25) / (p.name.length * .56), (turn ? bw : bh) * .6);
+  let cx = bx + bw / 2, cy = by + bh / 2;
+  if (p.bump !== undefined) { cx -= [0, .2, 0, -.2][s.f]; cy -= [-.2, 0, .2, 0][s.f]; }
+  return `<text x="${cx}" y="${cy}" font-size="${fs}" text-anchor="middle" dominant-baseline="central" fill="#2a0f1a" stroke="${COL[p.kind]}" stroke-width=".22" stroke-linejoin="round" paint-order="stroke" ${turn ? `transform="rotate(-90 ${cx} ${cy})"` : ''}>${p.name}</text>`;
+}
+function tagMark(p, q) { // letter of the voltage island or clock domain, in the top left corner
+  if (!p.dom) return ''; const [x, y] = shape(p, q.r, q.m).cells.reduce((a, c) => c[1] < a[1] || (c[1] === a[1] && c[0] < a[0]) ? c : a);
+  return `<rect x="${x + .06}" y="${y + .06}" width=".78" height=".78" rx=".16" fill="${TAG[p.dom]}"/><text x="${x + .45}" y="${y + .47}" font-size=".62" text-anchor="middle" dominant-baseline="central" fill="#fff">${p.dom}</text>`;
+}
+function mini(p, q, scale) {
+  const s = shape(p, q.r, q.m);
+  return `<svg viewBox="-.1 -.1 ${s.w + .2} ${s.h + .2}" ${scale ? `width="${s.w * scale}" height="${s.h * scale}"` : ''} aria-hidden="true">${art(p, q)}</svg>`;
+}
+
+function draw() {
+  res = check(L, S.P, S.moves);
+  const [W, H] = L.size, p = sel && L.by[sel], bad = new Set(res.rules.flatMap(r => r.bad)); let o = DEFS;
+  // package, bond fingers, die
+  o += `<rect x="${-M}" y="${-M}" width="${W + 2 * M}" height="${H + 2 * M}" rx=".5" fill="#33121f"/>`;
+  const side = p && L.rules.find(r => r.t === 'side' && r.id === sel);
+  [W, H, W, H].forEach((n, d) => {
+    const hot = side ? side.sides.includes(d) : p?.edge; let g = '';
+    for (let i = 0; i < n; i++) if (Math.abs(i + .5 - n / 2) > .9) g += d % 2 ? `M${d === 1 ? W + .25 : -.95} ${i + .28}h.7v.44h-.7z` : `M${i + .28} ${d ? H + .25 : -.95}h.44v.7h-.44z`;
+    const [x, y] = [[W / 2, -.6], [W + .6, H / 2], [W / 2, H + .6], [-.6, H / 2]][d];
+    o += `<path d="${g}" fill="${hot ? '#ffd873' : '#a8793a'}"/><text x="${x}" y="${y}" font-size=".8" text-anchor="middle" dominant-baseline="central" fill="${hot ? '#ffd873' : '#e6c4c2'}">${'NESW'[d]}</text>`;
+    if (hot) o += `<path d="${[`M0-.1h${W}`, `M${W + .1} 0v${H}`, `M0 ${H + .1}h${W}`, `M-.1 0v${H}`][d]}" stroke="#ffd873" stroke-width=".2"/>`;
+  });
+  // one die, or several chiplets on an interposer
+  const dies = L.dies || [[0, 0, W, H]];
+  if (L.dies) o += `<rect width="${W}" height="${H}" fill="#7d5a68"/>`;
+  o += dies.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f4ece4"/>`).join('');
+  if (L.ring) o += `<path fill-rule="evenodd" fill="#e2cfb4" d="M0 0h${W}v${H}h-${W}zM1 1v${H - 2}h${W - 2}v-${H - 2}z"/>`;
+  let grid = ''; for (const [x, y, w, h] of dies) { for (let i = 1; i < w; i++) grid += `M${x + i} ${y}v${h}`; for (let i = 1; i < h; i++) grid += `M${x} ${y + i}h${w}`; }
+  o += `<path d="${grid}" stroke="#2a0f1a" stroke-opacity=".13" stroke-width=".03"/>`;
+  const order = [...L.parts].sort((a, b) => (a.id === sel) - (b.id === sel));
+  for (const q of order) { const s = S.P[q.id]; if (s.on) o += `<g data-id="${q.id}" transform="translate(${s.x} ${s.y})">${art(q, s, { bad: bad.has(q.id), on: q.id === sel })}</g>`; }
+  // overlays
+  if (view !== 'wires') { let h = '';
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const k = y * W + x, t = view === 'cong' ? res.dem[k] / res.cap : res.temp ? (res.temp[k] - 40) / 50 : 0;
+      if (t > .02) { const f = view === 'cong' ? (t > 1 ? '#b3001f' : t > .6 ? '#e8590c' : '#f0b429') : `hsl(${50 - Math.min(1.1, t) * 50} 95% ${58 - Math.min(1.1, t) * 26}%)`;
+        h += `<rect x="${x}" y="${y}" width="1.01" height="1.01" fill="${f}" opacity="${view === 'cong' ? .72 : .3 + Math.min(1, t) * .5}"/>`; if (view === 'cong' && t > 1) h += `<path d="M${x + .3} ${y + .3}l.4.4m0-.4l-.4.4" stroke="#fff" stroke-width=".1"/>`; } }
+    o += `<g pointer-events="none">${h}</g>`; }
+  // flylines
+  let f = '', tag = '';
+  for (const n of res.nets) { const mine = !sel || n.a === sel || n.b === sel, c = n.late ? '#c4122f' : '#2a0f1a', op = view !== 'wires' ? .3 : mine ? .8 : .16;
+    f += `<g opacity="${op}"><path d="M${n.A}L${n.B}" stroke="${c}" stroke-width="${.05 + n.w * .028}" ${n.max ? 'stroke-dasharray=".5 .25"' : ''}/><circle cx="${n.A[0]}" cy="${n.A[1]}" r=".17" fill="${c}"/><circle cx="${n.B[0]}" cy="${n.B[1]}" r=".17" fill="${c}"/></g>`;
+    if (n.max && view === 'wires') { const x = (n.A[0] + n.B[0]) / 2, y = (n.A[1] + n.B[1]) / 2 - (n.len < 3 ? .95 : 0); tag += `<rect x="${x - 1}" y="${y - .4}" width="2" height=".8" rx=".2" fill="${c}"/><text x="${x}" y="${y}" font-size=".6" text-anchor="middle" dominant-baseline="central" fill="#fff">${+n.len.toFixed(1)}/${n.max}</text>`; } }
+  o += `<g pointer-events="none">${f}${order.filter(q => S.P[q.id].on).map(q => `<g transform="translate(${S.P[q.id].x} ${S.P[q.id].y})">${label(q, S.P[q.id])}${tagMark(q, S.P[q.id])}</g>`).join('')}${tag}</g>`;
+  if (ghostRef) { const q = ghostRef.q, s = shape(L.by[ghostRef.id], q.r, q.m); o += `<g pointer-events="none" transform="translate(${q.x} ${q.y})"><path d="${s.cells.map(([x, y]) => `M${x} ${y}h1v1h-1z`).join('')}" fill="#1f6f8b" opacity=".45"/><text x="${labelBox(s)[0] + labelBox(s)[2] / 2}" y="${labelBox(s)[1] + labelBox(s)[3] / 2}" font-size=".6" fill="#fff" text-anchor="middle" dominant-baseline="central">Here</text></g>`; }
+  const d = $('die'); d.innerHTML = o; frame();
+  panel();
+}
+function frame() { // apply the zoom; the view never leaves the package
+  const d = $('die'), [W, H] = L.size, w = W + 2 * M, h = H + 2 * M;
+  d.style.aspectRatio = phone.matches ? Math.min(w / h, 1.2) : w / h;
+  const a = d.clientWidth / d.clientHeight || w / h, vw = Math.max(w, h * a) / Z.s, vh = vw / a, lim = (c, v, n, full) => v >= full ? n / 2 : clamp(c, v / 2 - M, n + M - v / 2);
+  Z.x = lim(Z.x, vw, W, w); Z.y = lim(Z.y, vh, H, h);
+  d.setAttribute('viewBox', `${Z.x - vw / 2} ${Z.y - vh / 2} ${vw} ${vh}`);
+  for (const b of $('zoom').children) b.disabled = b.dataset.do === 'in' ? Z.s >= 5 : Z.s <= 1;
+}
+function zoom(s, px, py) { // keep the point under the fingers, or the selected block, in place
+  s = clamp(s, 1, 5); const d = $('die').getBoundingClientRect();
+  if (px === undefined) { const q = sel && S.P[sel]; if (q?.on) { const b = shape(L.by[sel], q.r, q.m); Z.x = q.x + b.w / 2; Z.y = q.y + b.h / 2; } Z.s = s; return frame(); }
+  const e = { clientX: px, clientY: py }, a = at(e); Z.s = s; frame(); const b = at(e); Z.x += a[0] - b[0]; Z.y += a[1] - b[1]; frame();
+}
+function panel() {
+  const I = { ok: '<path d="M3 9.5 7 14 15 4" fill="none" stroke="currentColor" stroke-width="2.6"/>', bad: '<path d="M4 4 14 14M14 4 4 14" stroke="currentColor" stroke-width="2.6"/>', wait: '<circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/>' };
+  $('rules').innerHTML = res.rules.map((r, i) => { const c = r.ok ? 'ok' : r.wait && !r.v || i === 0 ? 'wait' : 'bad', n = L.parts.length;
+    return `<li class="${c}"><svg viewBox="0 0 18 18" role="img" aria-label="${{ ok: 'Met', bad: 'Broken', wait: 'Not yet' }[c]}">${I[c]}</svg><span>${r.text}${i === 0 && res.left ? ` (${n - res.left} of ${n})` : ''}</span></li>`; }).join('');
+  $('goals').innerHTML = res.goals.map(g => { const [t, u] = UNIT[g.m], lim = g.max ?? g.min;
+    return `<div class="goal ${g.met ? 'met' : ''}"><div><span>${t}</span><span>${g.val}${u}, goal ${g.max !== undefined ? '≤' : '≥'} ${lim}</span></div><i><b style="width:${Math.min(100, g.val / lim * 66.6)}%"></b><u></u></i></div>`; }).join('');
+  const off = (k, v) => document.querySelectorAll(`[data-do=${k}]`).forEach(b => b.disabled = v), set = sel && S.P[sel].on;
+  off('rot', !sel || L.by[sel].edge); off('mir', !sel || L.by[sel].edge); off('undo', !past.length); off('redo', !future.length);
+  for (const k of ['l', 'u', 'd', 'r', 'back']) off(k, !set);
+  $('stat').textContent = `${res.rules.filter(r => r.ok).length}/${res.rules.length} rules`;
+}
+function tray() {
+  const t = L.parts.filter(p => !S.P[p.id].on);
+  $('items').innerHTML = t.map(p => `<button data-id="${p.id}" aria-pressed="${p.id === sel}">${mini(p, S.P[p.id])}<span>${p.name}${p.dom ? ` <em style="background:${TAG[p.dom]}">${p.dom}</em>` : ''}</span></button>`).join('') || '<p>All blocks are on the die.</p>';
+}
+function nav() {
+  $('nav').innerHTML = LEVELS.map((l, i) => `<button data-lv="${i}" aria-current="${i === G.lv}" title="${l.name}" aria-label="Level ${i + 1}, ${l.name}, ${G.stars[i] || 0} of 3 stars">${i + 1}<svg viewBox="0 0 34 10">${[0, 1, 2].map(k => star(6 + k * 11, k < (G.stars[i] || 0), i === G.lv ? '#2a0f1a' : '#f0c05c')).join('')}</svg></button>`).join('');
+}
+function views() {
+  $('view').innerHTML = [['wires', 'Wires'], ['cong', 'Congestion'], ['heat', 'Heat']].filter(v => v[0] === 'wires' || (v[0] === 'heat' ? L.parts.some(p => p.q) : L.cap)).map(([k, t]) => `<button data-v="${k}" aria-pressed="${k === view}">${t}</button>`).join('');
+  $('view').hidden = $('view').children.length < 2;
+}
+const all = () => { tray(); draw() };
+function pick(id) {
+  sel = id; const p = id && L.by[id]; if (!p) return say(L.parts.some(p => !S.P[p.id].on) ? 'Drag a block onto the die, or tap it and then tap where it goes.' : 'Select a block to see what it connects to.');
+  const c = L.nets.filter(n => n[0] === id || n[1] === id).sort((a, b) => b[2] - a[2]).map(n => `${L.by[n[0] === id ? n[1] : n[0]].name} (${n[2]})`);
+  say(`${p.name}: ${KIND[p.kind]}, ${p.cells.length} cells.` + (p.dom ? ` Part of ${p.dom}, the ${L.doms[p.dom]} group.` : '') + (c.length ? ` Connects to ${c.join(', ')}. The number is bus width.` : '') + (p.bump !== undefined ? ' Gold bumps must face out of the die.' : ''));
+}
+function load(i) {
+  G.lv = i; L = LEVELS[i]; const s = G.play[i]; S = s && L.parts.every(p => s.P?.[p.id]) ? s : fresh(L);
+  past = []; future = []; ghostRef = null; view = L.view || 'wires';
+  $('name').textContent = `${i + 1}. ${L.name}`; $('what').textContent = L.brief; $('why').textContent = 'On a real chip: ' + L.why;
+  Z = { s: 1, x: 0, y: 0 };
+  pick(null); nav(); views(); all(); save();
+  const n = $('nav'), c = n.children[i]; n.scrollLeft = c.offsetLeft - n.offsetLeft - n.clientWidth / 2 + 23; $('items').scrollLeft = 0;
+}
+
+// Changes
+function commit(before) { past.push(before); future = []; save(); all() }
+function act(fn) { const b = copy(S); fn(); if (JSON.stringify(b) !== JSON.stringify(S)) commit(b) }
+function put(id, x, y) { S.P[id] = snap(L, L.by[id], { ...S.P[id], on: 1, x, y }); }
+function turn(k) {
+  if (!sel || L.by[sel].edge) return; const p = L.by[sel], q = S.P[sel], a = shape(p, q.r, q.m);
+  const go = () => { if (k === 'r') q.r = (q.r + 1) % 4; else { q.m = q.m ? 0 : 1; if (q.r % 2) q.r = (q.r + 2) % 4 } const b = shape(p, q.r, q.m); if (q.on) put(sel, q.x + Math.trunc((a.w - b.w) / 2), q.y + Math.trunc((a.h - b.h) / 2)); };
+  if (drag?.live) { go(); const b = shape(p, q.r, q.m); drag.gx = b.w / 2; drag.gy = b.h / 2; if (!$('ghost').hidden) $('ghost').innerHTML = mini(p, q, cell()); draw() } else act(go);
+}
+function nudge(x, y) { if (sel && S.P[sel].on) act(() => { const q = S.P[sel], p = L.by[sel];
+  if (p.edge) { const s = shape(p, q.r, 0), [W, H] = L.size; if (x && !(q.r % 2) && (q.x + x < 1 || q.x + x + s.w > W - 1) || y && q.r % 2 && (q.y + y < 1 || q.y + y + s.h > H - 1)) return; }
+  put(sel, q.x + x, q.y + y) }) }
+function back() { if (sel && S.P[sel].on) act(() => { S.P[sel].on = 0; S.moves++ }) }
+function step(a, b) { if (!a.length) return; b.push(copy(S)); S = a.pop(); save(); all() }
+
+// Pointer: drag from the tray or the die, or tap a block and then tap the die
+const cell = () => { const m = $('die').getScreenCTM(); return m ? m.a : 30 };
+const at = e => { const m = $('die').getScreenCTM(); return [(e.clientX - m.e) / m.a, (e.clientY - m.f) / m.d] };
+const touch = new Map(); let pan = null, pinch = null;
+function tap(e) { // tap on empty die: place the selected block there, or deselect
+  if (sel && !S.P[sel].on) { const [x, y] = at(e), s = shape(L.by[sel], S.P[sel].r, S.P[sel].m), [W, H] = L.size; if (x > 0 && y > 0 && x < W && y < H) act(() => { put(sel, x - s.w / 2, y - s.h / 2); S.moves++ }) }
+  else { pick(null); draw() }
+}
+$('hit').addEventListener('pointerdown', e => { // a second finger turns the gesture into a pinch
+  if (e.pointerType !== 'touch') return; touch.set(e.pointerId, [e.clientX, e.clientY]); if (touch.size < 2) return;
+  e.stopImmediatePropagation(); if (touch.size > 2) return;
+  if (drag) { S = drag.before; drag = null; $('ghost').hidden = true; all() } pan = null;
+  const [a, b] = [...touch.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, s: Z.s, c: at({ clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 }) };
+}, true);
+function hitBlock(e) { // topmost block under the pointer; the selected one is drawn last
+  const [x, y] = at(e), on = p => { const q = S.P[p.id]; return q.on && shape(p, q.r, q.m).cells.some(c => Math.floor(x) === c[0] + q.x && Math.floor(y) === c[1] + q.y); };
+  const h = L.parts.filter(on); return (h.find(p => p.id === sel) || h.at(-1))?.id;
+}
+function lift(x, y) { drag.live = 1; $('items').querySelector(`[data-id="${drag.id}"]`)?.classList.add('lifted'); drag.at = [x, y]; requestAnimationFrame(creep); }
+// The page handles these gestures itself; without this Safari may start scrolling and cancel the drag
+for (const id of ['hit', 'items']) $(id).addEventListener('touchmove', e => e.cancelable && e.preventDefault(), { passive: false });
+function down(e) {
+  if (e.button || drag || pinch || pan) return; const die = e.currentTarget === $('hit'), id = die ? hitBlock(e) : e.target.closest('[data-id]')?.dataset.id;
+  if (!id) { if (die) { pan = { pid: e.pointerId, sx: e.clientX, sy: e.clientY, x: Z.x, y: Z.y, k: cell() }; $('hit').setPointerCapture(e.pointerId) } return; }
+  const q = S.P[id], s = shape(L.by[id], q.r, q.m), [x, y] = at(e);
+  if (die) e.preventDefault(), $('die').focus({ preventScroll: true });
+  e.currentTarget.setPointerCapture(e.pointerId);
+  pick(id); clearTimeout(hintT); ghostRef = null;
+  // From the tray, a finger carries the block a little above itself so it stays visible
+  drag = { id, pid: e.pointerId, sx: e.clientX, sy: e.clientY, gx: q.on ? x - q.x : s.w / 2, gy: q.on ? y - q.y : s.h / 2, lift: die || e.pointerType !== 'touch' ? 0 : 48, tray: !die && e.pointerType === 'touch' && phone.matches ? $('items').scrollLeft : null, before: copy(S), live: 0, key: '' };
+  for (const b of $('items').children) if (b.dataset.id) b.setAttribute('aria-pressed', b.dataset.id === id);
+  draw();
+  if (drag.tray !== null) { const d = drag, X = e.clientX, Y = e.clientY; setTimeout(() => { if (drag === d && !d.live && !d.swipe) { lift(X, Y); carry(X, Y); } }, 280); } // hold to lift
+}
+function carry(X, Y) {
+  const e = { clientX: X, clientY: Y - drag.lift }, [x, y] = at(e), [W, H] = L.size, g = $('ghost'), p = L.by[drag.id], b = $('die').getBoundingClientRect();
+  const over = x > -M && y > -M && x < W + M && y < H + M && X >= b.left && X <= b.right && e.clientY >= b.top && e.clientY <= b.bottom;
+  if (over) { g.hidden = true; put(drag.id, x - drag.gx, y - drag.gy); }
+  else { S.P[drag.id].on = 0; const c = cell(); if (g.hidden) { g.hidden = false; g.innerHTML = mini(p, S.P[drag.id], c); } g.style.transform = `translate(${X - drag.gx * c}px,${e.clientY - drag.gy * c}px)`; }
+  const k = JSON.stringify(S.P[drag.id]); if (k !== drag.key) { drag.key = k; draw(); }
+  drag.at = [X, Y]; drag.over = over;
+}
+function creep() { // zoomed in: holding a block near the edge scrolls the die
+  if (!drag?.live) return;
+  if (Z.s > 1 && drag.over) { const b = $('die').getBoundingClientRect(), [X, y] = drag.at, Y = y - drag.lift, n = 30, v = 5 / cell(), x0 = Z.x, y0 = Z.y;
+    Z.x += X < b.left + n ? -v : X > b.right - n ? v : 0; Z.y += Y < b.top + n ? -v : Y > b.bottom - n ? v : 0;
+    if (Z.x !== x0 || Z.y !== y0) { frame(); carry(...drag.at); } }
+  requestAnimationFrame(creep);
+}
+addEventListener('pointermove', e => {
+  if (touch.has(e.pointerId)) touch.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch) { if (touch.size < 2) return; const [a, b] = [...touch.values()], m = { clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 };
+    Z.s = clamp(pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, 1, 5); frame(); const c = at(m); Z.x += pinch.c[0] - c[0]; Z.y += pinch.c[1] - c[1]; return frame(); }
+  if (pan?.pid === e.pointerId) { const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy; if (Math.hypot(dx, dy) > 8) pan.moved = 1; if (pan.moved && Z.s > 1) { Z.x = pan.x - dx / pan.k; Z.y = pan.y - dy / pan.k; frame(); } return; }
+  if (!drag || e.pointerId !== drag.pid) return;
+  if (!drag.live) { const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (Math.hypot(dx, dy) < 6) return;
+    if (drag.tray !== null) { // swiping along the tray scrolls it; pulling up, or leaving the tray, lifts the block
+      const out = e.clientY < $('items').getBoundingClientRect().top;
+      if (!out && (drag.swipe || Math.abs(dx) > -dy * 1.5)) { drag.swipe = 1; $('items').scrollLeft = drag.tray - dx; return; } }
+    lift(e.clientX, e.clientY); }
+  carry(e.clientX, e.clientY);
+});
+function up(e) {
+  touch.delete(e.pointerId); if (pinch) { if (!touch.size) pinch = null; return; }
+  if (pan?.pid === e.pointerId) { const p = pan; pan = null; if (!p.moved && e.type === 'pointerup') tap(e); return; }
+  if (!drag || e.pointerId !== drag.pid) return; const d = drag; drag = null; $('ghost').hidden = true;
+  if (e.type === 'pointercancel') { if (d.live) { S = d.before; all(); } return; }
+  if (d.live && JSON.stringify(d.before.P) !== JSON.stringify(S.P)) { S.moves++; commit(d.before) } else if (d.live) all();
+}
+addEventListener('pointerup', up); addEventListener('pointercancel', up);
+$('hit').addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoom(Z.s * Math.exp(-e.deltaY / 200), e.clientX, e.clientY) }, { passive: false });
+addEventListener('resize', () => frame());
+$('hit').addEventListener('pointerdown', down); $('items').addEventListener('pointerdown', down);
+$('items').addEventListener('click', e => { // keyboard: place at the first spot with room
+  const id = e.detail === 0 && e.target.closest('[data-id]')?.dataset.id; if (!id) return; pick(id);
+  act(() => { const [W, H] = L.size, n = () => check(L, S.P).rules[1].v, base = n(); S.moves++;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { put(id, x, y); if (n() <= base) return; } });
+  $('die').focus();
+});
+addEventListener('keydown', e => {
+  if (e.target.closest('dialog')) return; const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); if (drag) return; return k === 'y' || e.shiftKey ? step(future, past) : step(past, future); }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (k === 'r' || k === 'f') turn(k); if (drag) return;
+  if (k === 'n') { const i = L.parts.findIndex(p => p.id === sel); pick(L.parts[(i + 1) % L.parts.length].id); all(); }
+  if (k === 'delete' || k === 'backspace') back(); if (k === 'escape') { pick(null); all(); }
+  if (k === '+' || k === '=') zoom(Z.s * 1.5); if (k === '-') zoom(Z.s / 1.5); if (k === '0') zoom(1);
+  const d = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
+  if (d && document.activeElement === $('die')) { e.preventDefault(); nudge(...d); }
+});
+const DO = { rot: () => turn('r'), mir: () => turn('f'), l: () => nudge(-1, 0), r: () => nudge(1, 0), u: () => nudge(0, -1), d: () => nudge(0, 1), undo: () => step(past, future), redo: () => step(future, past), back,
+  clear: () => act(() => { S = fresh(L) }), in: () => zoom(Z.s * 1.5), out: () => zoom(Z.s / 1.5), fit: () => zoom(1), rules: () => $('side').scrollIntoView({ block: 'start' }), hint, go };
+addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) DO[b.dataset.do]() });
+$('nav').onclick = e => { const b = e.target.closest('[data-lv]'); if (b) load(+b.dataset.lv) };
+$('view').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { view = b.dataset.v; views(); draw() } };
+function hint() {
+  const want = id => { const [x, y, r, m] = REF[G.lv][id]; return { x, y, r, m } }, same = id => { const q = S.P[id], w = want(id); return q.on && q.x === w.x && q.y === w.y && q.r === w.r && !q.m === !w.m };
+  const id = sel && !same(sel) ? sel : (L.parts.find(p => !same(p.id)) || {}).id; if (!id) return say('This already matches the reference floorplan.');
+  pick(id); ghostRef = { id, q: want(id) }; Z.s = 1; all(); say(`One working spot for ${L.by[id].name} is marked on the die.${(f => f === undefined ? '' : ` Turn its ${L.by[id].bump !== undefined ? 'bumps' : 'pins'} to face ${DIR[f]}.`)(shape(L.by[id], want(id).r, want(id).m).f)} Other floorplans can score three stars too.`);
+  clearTimeout(hintT); hintT = setTimeout(() => { ghostRef = null; draw() }, 7000);
+}
+function go() {
+  if (!res.pass) { const n = res.rules.filter(r => !r.ok); return say(`Not ready to tape out: ${n[0].text.toLowerCase().replace(/ddr|cpu|gpu|pll|adc|pcie|vdd|phy|mc \d/g, m => m === 'pcie' ? 'PCIe' : m.toUpperCase())}${n.length > 1 ? `, and ${n.length - 1} more` : ''}.`); }
+  const old = G.stars[G.lv] || 0; G.stars[G.lv] = Math.max(old, res.stars); save(); nav();
+  const miss = res.goals.filter(g => !g.met).map(g => `${UNIT[g.m][0].toLowerCase()} is ${g.val}${UNIT[g.m][1]}, goal ${g.max ?? g.min}${UNIT[g.m][1]}`);
+  $('dt').textContent = `${L.name}: done`; $('res').textContent = miss.length ? `Still to improve: ${miss.join('; ')}.` : 'Every goal met. This floorplan is ready for the fab.';
+  let w = '<circle cx="100" cy="86" r="82" fill="#b7a4ea"/><path d="M100 4a82 82 0 0 1 71 123L29 45A82 82 0 0 1 100 4Z" fill="#f5b7a6" opacity=".75"/><path d="M90 168h20l-10-7z" fill="#33121f"/>';
+  [4, 6, 6, 4].forEach((n, r, A) => { const o = A.slice(0, r).reduce((a, b) => a + b, 0), X = 100 - n * 12, Y = 38 + r * 24; for (let i = 0; i < n; i++) { const k = o + i, st = G.stars[k] || 0; w += `<rect x="${X + i * 24 + 1}" y="${Y + 1}" width="22" height="22" fill="${st ? '#f0c05c' : '#4b2031'}" opacity="${st ? 1 : .45}" ${k === G.lv ? 'stroke="#fff1e8" stroke-width="3"' : ''}/><text x="${X + i * 24 + 12}" y="${Y + 16.5}" font-size="12" font-weight="700" text-anchor="middle" fill="${st ? '#2a0f1a' : '#fff1e8'}">${k + 1}</text>`; } });
+  w += `<g transform="translate(55 176) scale(2.6)">${[0, 1, 2].map(i => star(6 + i * 11.3, i < res.stars)).join('')}</g>`; $('wafer').innerHTML = w;
+  $('next').hidden = G.lv === LEVELS.length - 1; $('dlg').showModal();
+}
+$('stay').onclick = () => $('dlg').close(); $('next').onclick = () => { $('dlg').close(); load(G.lv + 1); scrollTo(0, 0) };
+
+function start(d) { const s = d?.play ? d : store.get(); if (s.play) G = { lv: LEVELS[s.lv] ? s.lv : 0, stars: s.stars || [], play: s.play }; load(G.lv); }
+const hot = window.claude?.hot; hot?.snapshot?.(() => G); hot?.ready ? hot.ready(start) : start(hot?.data);
+}</script>
+</body></html>
